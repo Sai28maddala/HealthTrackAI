@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+.venv
+venv
+.env
+.pytest_cache
+**/__pycache__
+**/*.pyc
+instance
+*.db
+models/*.joblib
+tests
+docs

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Saved result - HealthTrack AI{% endblock %}
+{% block content %}
+<p class="breadcrumb"><a class="secondary" href="{{ url_for('saved') }}">&larr; All saved results</a></p>
+<section class="intro">
+  <h1>Saved result</h1>
+  {% if r.episode %}<p class="episode-tag"><a href="{{ url_for('diary_timeline', name=r.episode) }}">Diary episode: {{ r.episode }}</a></p>{% endif %}
+  <p class="symptom-summary">Saved <time datetime="{{ r.created_at }}">{{ r.created_at.replace("T", " ").replace("+00:00", " UTC") }}</time></p>
+</section>
+
+<div class="page-grid with-aside">
+  <div>
+    <ol class="predictions">
+      {% for p in r.predictions %}
+        {% set tier = "high" if p.confidence >= 0.6 else ("medium" if p.confidence >= 0.3 else "low") %}
+        <li class="prediction-card tier-{{ tier }}">
+          <div class="prediction-head">
+            <span class="condition">{% if loop.first %}<span class="rank-badge">Top match</span>{% endif %}{{ p.condition }}</span>
+            <span class="score">{{ "%.0f"|format(p.confidence * 100) }}%</span>
+          </div>
+          <meter min="0" max="1" value="{{ '%.3f'|format(p.confidence) }}"
+                 aria-label="Confidence for {{ p.condition }}">{{ "%.0f"|format(p.confidence * 100) }}%</meter>
+        </li>
+      {% endfor %}
+    </ol>
+    <p class="caveat">These are the scores from when the result was saved{% if r.model_version %}, from model <code>{{ r.model_version }}</code>{% endif %}. Running the check again uses the current model.</p>
+  </div>
+
+  <aside class="aside-card" aria-labelledby="entered-heading">
+    <h2 id="entered-heading">Symptoms</h2>
+    <ul class="tag-list">
+      {% for s in r.symptoms %}<li>{{ s }}</li>{% endfor %}
+    </ul>
+    <div class="actions stacked">
+      <form method="post" action="{{ url_for('check') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="symptoms" value="{{ r.symptoms|join(', ') }}">
+        <button type="submit" class="primary">Run this check again</button>
+      </form>
+      <button type="button" class="secondary-button" data-print hidden>Print or save as PDF</button>
+      <a class="secondary" href="{{ url_for('export_fhir', result_id=r.id) }}" download>Download FHIR-style JSON</a>
+      <p class="hint">Illustrative FHIR R4-shaped data, not a validated FHIR profile.</p>
+      <form method="post" action="{{ url_for('delete_saved', result_id=r.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link-danger">Delete this result</button>
+      </form>
+    </div>
+  </aside>
+</div>
+{% endblock %}

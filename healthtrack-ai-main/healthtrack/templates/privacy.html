@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Privacy - HealthTrack AI{% endblock %}
+{% block content %}
+<section class="intro">
+  <h1>Privacy</h1>
+  <p>What this demo stores about you, for how long, and what it never stores.</p>
+</section>
+
+<div class="insights">
+  <section class="panel" aria-labelledby="stored-heading">
+    <h2 id="stored-heading">What is stored</h2>
+    <dl class="model-card-list">
+      <dt>In your browser</dt>
+      <dd>A signed cookie holding a random anonymous id (it contains nothing about you) and a security token that protects forms. The id lasts {{ retention_days }} days.</dd>
+      <dt>On the server, only if you press Save result</dt>
+      <dd>The recognised symptom names, the ranked conditions with their scores, the time, the diary episode name if you typed one, which trained model scored it (an id such as <code>multinomialnb-1a2b3c4d5e</code>), and your anonymous id. Only your browser's id can read, export or delete these rows.</dd>
+      <dt>How long</dt>
+      <dd>{{ retention_days }} days. Older saved results are deleted automatically.</dd>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="never-heading">
+    <h2 id="never-heading">What is never stored</h2>
+    <ul>
+      <li>Your name, email address, age, location or any account details: there are no accounts.</li>
+      <li>Checks you do not save. Symptom checks are calculated and shown, not recorded.</li>
+      <li>Text we did not recognise as a symptom, and the answers to follow-up questions.</li>
+      <li>Your IP address in the database. The JSON API counts requests per IP in memory only, to rate-limit, and forgets them after a minute. The web server's own access log may record your IP and the page address, but never the symptoms you type.</li>
+      <li>Symptom text in our operational logs. Those record only counts and codes, such as how many symptoms, the care level and which rule fired, and the code replaces any value that is not a short identifier.</li>
+    </ul>
+    {% if ai_enabled %}
+      <p><strong>AI summary:</strong> if you press "Get an AI-generated summary", your recognised symptom names and the results are sent to Anthropic to write it. Nothing is sent otherwise.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="delete-heading">
+    <h2 id="delete-heading">Delete my data</h2>
+    <p>You currently have <strong>{{ saved_count }}</strong> saved result{{ "" if saved_count == 1 else "s" }}. Deleting removes them permanently and cannot be undone. Other people's saved results are not affected.</p>
+    <form method="post" action="{{ url_for('delete_all_saved') }}" class="delete-all">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="confirm"><input type="checkbox" name="confirm" value="yes"> I understand this permanently deletes all my saved results</label>
+      <button type="submit" class="danger-button">Delete all my data</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

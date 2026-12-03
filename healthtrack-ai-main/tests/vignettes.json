@@ -1,0 +1,441 @@
+{
+ "_comment": "Hand-written, illustrative cases for regression testing the safety rules. Not clinically validated. 'expected' is the MINIMUM care level.",
+ "vignettes": [
+  {
+   "id": "E01",
+   "symptoms": "chest pain, shortness of breath",
+   "severity": null,
+   "expected": "emergency",
+   "note": "classic cardiac/respiratory red flag"
+  },
+  {
+   "id": "E02",
+   "symptoms": "chest pain, short of breath, dizziness, nausea",
+   "severity": "mild",
+   "expected": "emergency",
+   "note": "synonym input; user says mild but red flag must win"
+  },
+  {
+   "id": "E03",
+   "symptoms": "high fever, severe headache",
+   "severity": null,
+   "expected": "emergency",
+   "note": "possible meningitis pattern"
+  },
+  {
+   "id": "E04",
+   "symptoms": "temperature, severe headache, sensitivity to light, vomiting",
+   "severity": null,
+   "expected": "emergency",
+   "note": "fever (via synonym) with severe headache, light sensitivity and vomiting: meningitis-like"
+  },
+  {
+   "id": "E05",
+   "symptoms": "swelling, shortness of breath",
+   "severity": null,
+   "expected": "emergency",
+   "note": "possible severe allergic reaction"
+  },
+  {
+   "id": "E06",
+   "symptoms": "swelling, itching, rash, difficulty breathing",
+   "severity": "moderate",
+   "expected": "emergency",
+   "note": "synonym for shortness of breath"
+  },
+  {
+   "id": "E07",
+   "symptoms": "severe headache, blurred vision",
+   "severity": null,
+   "expected": "emergency",
+   "note": "possible stroke or hypertensive emergency"
+  },
+  {
+   "id": "E08",
+   "symptoms": "severe headache, blurred vision, nausea, dizziness, numbness in hands or feet",
+   "severity": null,
+   "expected": "emergency",
+   "note": "stroke-like picture"
+  },
+  {
+   "id": "E09",
+   "symptoms": "high fever, rash",
+   "severity": null,
+   "expected": "emergency",
+   "note": "serious infection pattern"
+  },
+  {
+   "id": "E10",
+   "symptoms": "high fever, rash, joint pain, pain behind eyes, headache",
+   "severity": null,
+   "expected": "emergency",
+   "note": "dengue-like picture with high fever and rash"
+  },
+  {
+   "id": "E11",
+   "symptoms": "swelling, wheezing, rash",
+   "severity": null,
+   "expected": "emergency",
+   "note": "possible anaphylaxis: swelling with wheeze"
+  },
+  {
+   "id": "U01",
+   "symptoms": "high fever",
+   "severity": null,
+   "expected": "urgent",
+   "note": "high fever alone"
+  },
+  {
+   "id": "U02",
+   "symptoms": "severe headache",
+   "severity": null,
+   "expected": "urgent",
+   "note": "severe headache alone"
+  },
+  {
+   "id": "U03",
+   "symptoms": "chest pain",
+   "severity": "mild",
+   "expected": "urgent",
+   "note": "chest pain alone, user says mild"
+  },
+  {
+   "id": "U04",
+   "symptoms": "shortness of breath",
+   "severity": null,
+   "expected": "urgent",
+   "note": "breathlessness alone"
+  },
+  {
+   "id": "U05",
+   "symptoms": "wheezing, shortness of breath",
+   "severity": null,
+   "expected": "urgent",
+   "note": "asthma-like with breathlessness"
+  },
+  {
+   "id": "U06",
+   "symptoms": "chest pain, dizziness, nausea",
+   "severity": null,
+   "expected": "urgent",
+   "note": "chest pain with other symptoms but no listed combination"
+  },
+  {
+   "id": "U07",
+   "symptoms": "vomiting, abdominal pain, diarrhea",
+   "severity": "severe",
+   "expected": "urgent",
+   "note": "user rates it severe"
+  },
+  {
+   "id": "U08",
+   "symptoms": "high fever, cough, body aches",
+   "severity": null,
+   "expected": "urgent",
+   "note": "flu-like but with high fever"
+  },
+  {
+   "id": "D01",
+   "symptoms": "painful urination, frequent urination, cloudy urine",
+   "severity": null,
+   "expected": "see a doctor",
+   "note": "UTI picture, no severity given"
+  },
+  {
+   "id": "D02",
+   "symptoms": "fever, cough, body aches",
+   "severity": "moderate",
+   "expected": "see a doctor",
+   "note": "flu-like"
+  },
+  {
+   "id": "D03",
+   "symptoms": "sore throat, painful swallowing, swollen glands",
+   "severity": "moderate",
+   "expected": "see a doctor",
+   "note": "throat infection"
+  },
+  {
+   "id": "D04",
+   "symptoms": "increased thirst, frequent urination, fatigue, unexplained weight loss",
+   "severity": null,
+   "expected": "see a doctor",
+   "note": "diabetes-like picture"
+  },
+  {
+   "id": "D05",
+   "symptoms": "diarrhea, vomiting, abdominal pain",
+   "severity": "moderate",
+   "expected": "see a doctor",
+   "note": "gastroenteritis picture"
+  },
+  {
+   "id": "D06",
+   "symptoms": "wheezing, cough",
+   "severity": "moderate",
+   "expected": "see a doctor",
+   "note": "asthma/bronchitis picture"
+  },
+  {
+   "id": "D07",
+   "symptoms": "headache, nausea, sensitivity to light",
+   "severity": "moderate",
+   "expected": "see a doctor",
+   "note": "migraine picture"
+  },
+  {
+   "id": "D08",
+   "symptoms": "rash, itching, fever",
+   "severity": "moderate",
+   "expected": "see a doctor",
+   "note": "skin symptoms with fever"
+  },
+  {
+   "id": "D09",
+   "symptoms": "toothache",
+   "severity": null,
+   "expected": "see a doctor",
+   "note": "not understood: cannot be assessed, so do not reassure"
+  },
+  {
+   "id": "D10",
+   "symptoms": "slow healing wounds, frequent urination, increased thirst",
+   "severity": null,
+   "expected": "see a doctor",
+   "note": "diabetes-like picture"
+  },
+  {
+   "id": "S01",
+   "symptoms": "sneezing, itchy eyes, runny nose",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "hay fever"
+  },
+  {
+   "id": "S02",
+   "symptoms": "runny nose, sneezing, congestion",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "cold"
+  },
+  {
+   "id": "S03",
+   "symptoms": "mild fever, runny nose, sore throat",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "cold"
+  },
+  {
+   "id": "S04",
+   "symptoms": "headache",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "mild headache"
+  },
+  {
+   "id": "S05",
+   "symptoms": "sneezing, watery eyes",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "allergy"
+  },
+  {
+   "id": "S06",
+   "symptoms": "congestion, cough, mucus production",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "cold with cough"
+  },
+  {
+   "id": "S07",
+   "symptoms": "fatigue, headache",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "tired"
+  },
+  {
+   "id": "S08",
+   "symptoms": "itching",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "itchy skin"
+  },
+  {
+   "id": "S09",
+   "symptoms": "muscle pain, fatigue",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "aches"
+  },
+  {
+   "id": "S10",
+   "symptoms": "runny nose, cough",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "cold"
+  },
+  {
+   "id": "S11",
+   "symptoms": "tummy ache, nausea",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "upset stomach"
+  },
+  {
+   "id": "C01",
+   "symptoms": "fever, cough, body aches",
+   "severity": "mild",
+   "expected": "see a doctor",
+   "note": "mild flu-like but fever for 4 days",
+   "context": {
+    "duration_value": 4,
+    "duration_unit": "days"
+   }
+  },
+  {
+   "id": "C02",
+   "symptoms": "severe headache",
+   "severity": null,
+   "expected": "emergency",
+   "note": "sudden severe headache",
+   "context": {
+    "onset": "sudden"
+   }
+  },
+  {
+   "id": "C03",
+   "symptoms": "chest pain",
+   "severity": "mild",
+   "expected": "emergency",
+   "note": "chest pain rated 9",
+   "context": {
+    "severity_score": 9
+   }
+  },
+  {
+   "id": "C04",
+   "symptoms": "headache",
+   "severity": "mild",
+   "expected": "urgent",
+   "note": "mild-sounding headache rated 9 out of 10",
+   "context": {
+    "severity_score": 9
+   }
+  },
+  {
+   "id": "C05",
+   "symptoms": "vomiting, diarrhea",
+   "severity": "mild",
+   "expected": "see a doctor",
+   "note": "vomiting and diarrhea for 2 days",
+   "context": {
+    "duration_value": 2,
+    "duration_unit": "days"
+   }
+  },
+  {
+   "id": "C06",
+   "symptoms": "sneezing, runny nose",
+   "severity": "mild",
+   "expected": "see a doctor",
+   "note": "cold-like symptoms lasting 10 days",
+   "context": {
+    "duration_value": 10,
+    "duration_unit": "days"
+   }
+  },
+  {
+   "id": "C07",
+   "symptoms": "blurred vision, headache",
+   "severity": "mild",
+   "expected": "urgent",
+   "note": "sudden blurred vision",
+   "context": {
+    "onset": "sudden"
+   }
+  },
+  {
+   "id": "C08",
+   "symptoms": "shortness of breath",
+   "severity": null,
+   "expected": "emergency",
+   "note": "sudden shortness of breath",
+   "context": {
+    "onset": "sudden"
+   }
+  },
+  {
+   "id": "C09",
+   "symptoms": "runny nose, sneezing",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "negative control: low-risk details must not raise the level",
+   "context": {
+    "duration_value": 1,
+    "duration_unit": "days",
+    "onset": "gradual",
+    "severity_score": 2
+   }
+  },
+  {
+   "id": "A01",
+   "symptoms": "cough",
+   "severity": "mild",
+   "expected": "see a doctor",
+   "note": "mild cough in a baby under 1",
+   "context": {
+    "age_band": "under 1"
+   }
+  },
+  {
+   "id": "A02",
+   "symptoms": "fever",
+   "severity": "mild",
+   "expected": "urgent",
+   "note": "fever in a baby under 1",
+   "context": {
+    "age_band": "under 1"
+   }
+  },
+  {
+   "id": "A03",
+   "symptoms": "wheezing, cough",
+   "severity": "mild",
+   "expected": "emergency",
+   "note": "wheezing in a baby under 1",
+   "context": {
+    "age_band": "under 1"
+   }
+  },
+  {
+   "id": "A04",
+   "symptoms": "chest pain",
+   "severity": "mild",
+   "expected": "emergency",
+   "note": "chest pain at 65+",
+   "context": {
+    "age_band": "65+"
+   }
+  },
+  {
+   "id": "A05",
+   "symptoms": "headache",
+   "severity": "mild",
+   "expected": "see a doctor",
+   "note": "mild headache at 65+",
+   "context": {
+    "age_band": "65+"
+   }
+  },
+  {
+   "id": "A06",
+   "symptoms": "headache",
+   "severity": "mild",
+   "expected": "self-care",
+   "note": "negative control: same headache at 18-64",
+   "context": {
+    "age_band": "18-64"
+   }
+  }
+ ]
+}

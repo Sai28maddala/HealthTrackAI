@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="hero-inner intro">
+    <h1>What are you feeling?</h1>
+    <p>List your symptoms and we'll suggest conditions worth mentioning to a healthcare provider.</p>
+    <div class="stat-row" aria-hidden="true">
+      <span class="stat-badge"><strong>{{ symptom_count }}</strong> symptoms tracked</span>
+      <span class="stat-badge"><strong>{{ condition_count }}</strong> conditions mapped</span>
+    </div>
+  </div>
+</section>
+
+<div class="page-grid with-aside">
+  <form method="post" action="{{ url_for('check') }}" class="symptom-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field-card">
+      <label for="symptoms">Your symptoms</label>
+      <p class="hint" id="symptoms-hint">Separate them with commas, for example: fever, cough, body aches.</p>
+      {% if error %}<p class="field-error" id="symptoms-error" role="alert">{{ error }}</p>{% endif %}
+      <textarea id="symptoms" name="symptoms" rows="3" maxlength="500" required
+                aria-describedby="symptoms-hint{% if error %} symptoms-error{% endif %}"
+                {% if error %}aria-invalid="true"{% endif %}>{{ raw }}</textarea>
+      <div class="field-meta">
+        <span class="counter" id="symptom-counter" aria-live="polite" data-max="{{ max_symptoms }}"></span>
+        <button type="button" class="link-button" id="clear-symptoms" hidden>Clear all</button>
+      </div>
+
+      <fieldset class="severity">
+        <legend>How bad does it feel?</legend>
+        <p class="hint" id="severity-hint">Used to suggest which doctor to see and how soon.</p>
+        <div class="severity-options" aria-describedby="severity-hint">
+          <label><input type="radio" name="severity" value="" {% if not severity or severity not in severity_levels %}checked{% endif %}><span>Not sure</span></label>
+          {% for level in severity_levels %}
+            <label><input type="radio" name="severity" value="{{ level }}" {% if severity == level %}checked{% endif %}><span>{{ level|capitalize }}</span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <fieldset class="details">
+        <legend>More details <span class="optional">(optional)</span></legend>
+        <p class="hint" id="details-hint">These can only make the advice more cautious, never less. Leave them blank if you are not sure.</p>
+        <div class="details-grid" aria-describedby="details-hint">
+          <div class="detail">
+            <label for="duration_value">How long?</label>
+            <div class="inline">
+              <input type="number" id="duration_value" name="duration_value" min="1" max="8760" inputmode="numeric" value="{{ form.get('duration_value', '') }}">
+              <select name="duration_unit" aria-label="Unit for how long">
+                {% for unit in duration_units %}<option value="{{ unit }}" {% if form.get('duration_unit', 'days') == unit %}selected{% endif %}>{{ unit }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="detail">
+            <label for="severity_score">Severity, 1 to 10</label>
+            <input type="number" id="severity_score" name="severity_score" min="1" max="10" inputmode="numeric" value="{{ form.get('severity_score', '') }}">
+            <span class="hint">1 barely noticeable, 10 worst imaginable</span>
+          </div>
+          <div class="detail">
+            <label for="age_band">Age group</label>
+            <select id="age_band" name="age_band">
+              <option value="">Prefer not to say</option>
+              {% for band in age_bands %}<option value="{{ band }}" {% if form.get('age_band') == band %}selected{% endif %}>{{ band }}{% if band == "under 1" %} year{% elif band != "65+" %} years{% else %} years{% endif %}</option>{% endfor %}
+            </select>
+            <span class="hint">Only used to be more careful, never less.</span>
+          </div>
+          <fieldset class="detail onset">
+            <legend>How did it start?</legend>
+            <div class="severity-options">
+              <label><input type="radio" name="onset" value="" {% if form.get('onset') not in onsets %}checked{% endif %}><span>Not sure</span></label>
+              {% for o in onsets %}<label><input type="radio" name="onset" value="{{ o }}" {% if form.get('onset') == o %}checked{% endif %}><span>{{ o|capitalize }}</span></label>{% endfor %}
+            </div>
+          </fieldset>
+        </div>
+      </fieldset>
+
+      <fieldset class="chips" id="chips">
+        <div class="chips-head">
+          <legend>Or pick from the list</legend>
+          <input type="search" class="chip-filter" id="chip-filter" placeholder="Filter symptoms…"
+                 aria-label="Filter the symptom list" aria-controls="chip-list" hidden>
+        </div>
+        <div class="chip-panel">
+          <div class="chip-list" id="chip-list">
+            {% for symptom in suggestions %}
+              <button type="button" class="chip" data-symptom="{{ symptom }}" aria-pressed="false" hidden>{{ symptom }}</button>
+            {% endfor %}
+          </div>
+          <p class="chip-empty" id="chip-empty" hidden>No symptoms match that filter.</p>
+        </div>
+      </fieldset>
+    </div>
+
+    <button type="submit" class="primary">Check symptoms</button>
+  </form>
+
+  <aside class="aside-card" aria-labelledby="how-heading">
+    <h2 id="how-heading">How it works</h2>
+    <ol class="steps">
+      <li>Enter or pick your symptoms. Everyday words like “tummy ache” are understood.</li>
+      <li>A Naive Bayes model trained on demo data ranks matching conditions.</li>
+      <li>Save the result to review it later or share it with a provider.</li>
+    </ol>
+    <div class="examples" id="examples" hidden>
+      <h2>Try an example</h2>
+      <button type="button" class="example" data-example="fever, body aches, chills">Fever, body aches, chills</button>
+      <button type="button" class="example" data-example="sneezing, itchy eyes, runny nose">Sneezing, itchy eyes, runny nose</button>
+      <button type="button" class="example" data-example="tummy ache, throwing up, loose stools">Tummy ache, throwing up, loose stools</button>
+    </div>
+  </aside>
+</div>
+{% endblock %}

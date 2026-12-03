@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ error.code or 500 }} - HealthTrack AI{% endblock %}
+{% block content %}
+<section class="intro">
+  <h1>{% if error.code == 404 %}Page not found{% else %}Something went wrong{% endif %}</h1>
+  <p>{{ error.description if error.code and error.code < 500 else "An unexpected error occurred. Please try again." }}</p>
+  <a class="primary-link" href="{{ url_for('index') }}">Back to symptom check</a>
+</section>
+{% endblock %}

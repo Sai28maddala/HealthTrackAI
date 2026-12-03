@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Results - HealthTrack AI{% endblock %}
+{% block content %}
+<section class="intro">
+  <h1>{% if result.ok %}Possible conditions{% else %}We couldn't suggest a condition{% endif %}</h1>
+  <p class="symptom-summary">Based on: {{ result.known|join(", ") if result.known else "no recognised symptoms" }}{% if result.ruled_out %}. Not present: {{ result.ruled_out|join(", ") }}{% endif %}</p>
+</section>
+
+{% if effect %}
+  <p class="answer-effect" role="status">
+    You said you {{ "have" if effect.has_it else "don't have" }} <strong>{{ effect.symptom }}</strong>.
+    {{ effect.condition }}: {{ "%.0f"|format(effect.before * 100) }}% &rarr;
+    {% if effect.after is not none %}{{ "%.0f"|format(effect.after * 100) }}%{% else %}no longer a likely match{% endif %}{% if effect.new_top %}; <strong>{{ effect.new_top }}</strong> is now the top match{% endif %}.
+  </p>
+{% endif %}
+
+{% if result.urgent_messages %}
+  <section class="urgent" role="alert" aria-labelledby="urgent-heading">
+    <h2 id="urgent-heading">Get urgent medical help</h2>
+    <ul>
+      {% for message in result.urgent_messages %}<li>{{ message }}</li>{% endfor %}
+    </ul>
+    <p class="urgent-advice">{{ urgent_advice }}</p>
+  </section>
+{% endif %}
+
+{% if result.raised_by %}
+  <p class="raised" role="status">
+    <strong>Care level raised to {{ urgency_labels[result.urgency] }}.</strong>
+    Raised because: {{ result.raised_by|map(attribute="reason")|join("; ") }}.
+  </p>
+{% endif %}
+
+{% if result.unknown %}
+  <p class="notice">We didn't recognise: {{ result.unknown|join(", ") }}. {% if result.ok %}These were left out of the result.{% endif %}</p>
+{% endif %}
+
+{% if result.ok %}
+<div class="page-grid with-aside">
+  <div>
+    <ol class="predictions">
+      {% for p in result.predictions %}
+        {% set tier = "high" if p.confidence >= 0.6 else ("medium" if p.confidence >= 0.3 else "low") %}
+        <li class="prediction-card tier-{{ tier }}">
+          <div class="prediction-head">
+            <span class="condition">{% if loop.first %}<span class="rank-badge">Top match</span>{% endif %}{{ p.condition }}</span>
+            <span class="score">{{ "%.0f"|format(p.confidence * 100) }}%</span>
+          </div>
+          <meter min="0" max="1" value="{{ '%.3f'|format(p.confidence) }}"
+                 aria-label="Confidence for {{ p.condition }}">{{ "%.0f"|format(p.confidence * 100) }}%</meter>
+          <span class="tier-label">{{ {"high": "Strong match", "medium": "Possible match", "low": "Weak match"}[tier] }}</span>
+          {% set why = result.reasons.get(p.condition) %}
+          {% if why %}<p class="reasons">Mostly because of: <strong>{{ why|join(", ") }}</strong></p>{% endif %}
+          {% set doc = specialists.get(p.condition) %}
+          {% if doc %}<p class="specialist-tag">Specialist: {{ doc.title }}</p>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+
+    {% if ai_enabled %}
+    <section class="ai-summary" aria-labelledby="ai-heading" aria-live="polite">
+      <h2 id="ai-heading">AI-generated summary</h2>
+      {% if ai_summary %}
+        <p class="ai-text">{{ ai_summary }}</p>
+        <p class="hint">Written by an AI model (Claude) from the results above. It can be wrong and is not medical advice.</p>
+      {% else %}
+        {% if ai_failed %}<p class="hint" role="status">The AI summary is not available right now. Your results above are unaffected.</p>{% endif %}
+        <form method="post" action="{{ url_for('summary') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="symptoms" value="{{ symptoms_value }}">
+          <input type="hidden" name="ruled_out" value="{{ ruled_out_value }}">
+          {% include "_case_fields.html" %}
+          <p class="hint">Sends only your symptom list and these results to Anthropic to write a short plain-language summary.</p>
+          <button type="submit" class="secondary-button">Get an AI-generated summary</button>
+        </form>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if result.followups %}
+    <section class="followups" aria-labelledby="followup-heading">
+      <h2 id="followup-heading">Help narrow it down</h2>
+      <p class="hint">These symptoms best separate your top matches. Both answers re-check your result.</p>
+      {% for q in result.followups %}
+        <form method="post" action="{{ url_for('check') }}" class="followup">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="symptoms" value="{{ symptoms_value }}">
+          <input type="hidden" name="ruled_out" value="{{ ruled_out_value }}">
+          {% include "_case_fields.html" %}
+          <span class="followup-question">Do you also have <strong>{{ q.symptom }}</strong>?
+            <span class="followup-why">Common in {{ q.more_common_in }} ({{ "%.0f"|format(q.more_rate * 100) }}% of cases), less so in {{ q.less_common_in }} ({{ "under 1" if q.less_rate < 0.01 else "%.0f"|format(q.less_rate * 100) }}%).</span>
+          </span>
+          <span class="followup-answers">
+            <button type="submit" name="answer_yes" value="{{ q.symptom }}" class="answer-yes"
+                    aria-label="Yes, I have {{ q.symptom }}">Yes</button>
+            <button type="submit" name="answer_no" value="{{ q.symptom }}" class="answer-no"
+                    aria-label="No, I don't have {{ q.symptom }}">No</button>
+          </span>
+        </form>
+      {% endfor %}
+    </section>
+    {% elif result.predictions|length == 1 %}
+      <p class="ruled-out">Only one condition is left to consider, so there is nothing left to narrow down.</p>
+    {% endif %}
+
+    {% if result.hidden %}
+      <p class="hint hidden-note">Not shown for this age group (an illustrative rule, not a medical one): {{ result.hidden|join(", ") }}. The other scores are unchanged.</p>
+    {% endif %}
+    <p class="caveat">Scores show how closely your symptoms match each condition in our demo data. They are not the chance that you have it.</p>
+  </div>
+
+  <aside class="aside-stack">
+  {% set ref = result.referral %}
+  {% if ref %}
+  <section class="aside-card referral urgency-{{ ref.urgency }}" aria-labelledby="referral-heading">
+    <h2 id="referral-heading">Who to see</h2>
+    <p class="referral-doctor"><strong>{{ ref.specialist.title }}</strong><span>Specialises in {{ ref.specialist.focus }}.</span></p>
+    <p class="referral-advice">{{ ref.advice }}</p>
+    <p class="referral-severity">
+      {% if ref.severity %}Severity: <strong>{{ ref.severity }}</strong>{% if ref.severity_from %} (because you entered {{ ref.severity_from|join(", ") }}){% endif %}.
+      {% else %}Severity not given. Choose how bad it feels on the form for more specific advice.{% endif %}
+    </p>
+    {% if ref.also_relevant %}
+      <p class="referral-also">Also relevant:
+        {% for symptom, doc in ref.also_relevant %}{{ doc.title }} for your {{ symptom }}{{ "; " if not loop.last else "." }}{% endfor %}
+      </p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="aside-card" aria-labelledby="entered-heading">
+    <h2 id="entered-heading">Your symptoms</h2>
+    <ul class="tag-list">
+      {% for s in result.known %}<li>{{ s }}</li>{% endfor %}
+    </ul>
+    <div class="actions stacked">
+      <form method="post" action="{{ url_for('save') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="symptoms" value="{{ symptoms_value }}">
+        <label for="episode" class="episode-label">Add to a diary episode <span class="optional">(optional)</span></label>
+        <input type="text" id="episode" name="episode" maxlength="40" list="episode-list" autocomplete="off" placeholder="e.g. Sore throat, December">
+        <datalist id="episode-list">{% for name in episodes %}<option value="{{ name }}">{% endfor %}</datalist>
+        <button type="submit" class="primary">Save result</button>
+      </form>
+      <button type="button" class="secondary-button" data-print hidden>Print or save as PDF</button>
+      <a class="secondary" href="{{ url_for('index') }}">Check different symptoms</a>
+    </div>
+  </section>
+  </aside>
+</div>
+{% else %}
+  <div class="empty" role="status">
+    <p>{{ result.message }}</p>
+    <a class="primary-link" href="{{ url_for('index') }}">Change symptoms</a>
+  </div>
+{% endif %}
+{% endblock %}

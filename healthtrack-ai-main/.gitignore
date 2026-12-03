@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.env
+instance/
+*.db
+models/*.joblib
+
+# Raw third-party datasets (large, licensed separately): never commit
+22687585/
+22687585.zip
+.DS_Store

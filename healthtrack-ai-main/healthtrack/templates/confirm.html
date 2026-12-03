@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Check how we read that - HealthTrack AI{% endblock %}
+{% block content %}
+<section class="intro">
+  <h1>Is this what you meant?</h1>
+  <p>We read your words below. Nothing has been checked yet: confirm or edit first.</p>
+</section>
+
+<form method="post" action="{{ url_for('check') }}" class="confirm-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="symptoms" value="{{ typed }}">
+  <input type="hidden" name="confirmed" value="yes">
+  {% for field in case_fields %}<input type="hidden" name="{{ field }}" value="{{ form.get(field, '') }}">{% endfor %}
+
+  <div class="panel">
+    <p class="confirm-original">You wrote: <q>{{ typed }}</q></p>
+
+    {% set have = reading.items|selectattr("negated", "false")|selectattr("status", "equalto", "recognised")|list %}
+    {% set lack = reading.items|selectattr("negated")|selectattr("status", "equalto", "recognised")|list %}
+    {% set typos = reading.items|selectattr("status", "equalto", "suggested")|list %}
+    {% set unknown = reading.items|selectattr("status", "equalto", "unknown")|list %}
+
+    <h2 class="subhead">Symptoms you have</h2>
+    {% if have %}<ul class="tag-list">{% for i in have %}<li>{{ i.term }}</li>{% endfor %}</ul>{% else %}<p class="hint">None understood yet.</p>{% endif %}
+
+    {% if lack %}
+      <h2 class="subhead">Symptoms you said you do not have</h2>
+      <ul class="tag-list">{% for i in lack %}<li>{{ i.term }}</li>{% endfor %}</ul>
+      <p class="hint">These can make some conditions less likely. If you also listed one of them as a symptom you have, we treat it as present.</p>
+    {% endif %}
+
+    {% if typos %}
+      <h2 class="subhead">Did you mean&hellip;</h2>
+      {% for i in typos %}
+        {% set n = loop.index %}
+        <fieldset class="fix">
+          <legend>&ldquo;{{ i.original }}&rdquo;{% if i.negated %} (you said you do not have it){% endif %}</legend>
+          {% for choice in i.suggestions %}
+            <label><input type="radio" name="fix{{ n }}" value="{{ i.term }}=>{{ choice }}" required> Yes, <strong>{{ choice }}</strong></label>
+          {% endfor %}
+          <label><input type="radio" name="fix{{ n }}" value="skip" required> No, leave it out</label>
+        </fieldset>
+      {% endfor %}
+      <p class="hint">We never change your words without your say-so. Leaving one out means it is not used.</p>
+    {% endif %}
+
+    {% if unknown %}
+      <p class="notice">We don't recognise: {{ unknown|map(attribute="original")|join(", ") }}. {% if unknown|rejectattr("negated")|list %}These will be left out.{% endif %}</p>
+    {% endif %}
+  </div>
+
+  <div class="actions">
+    <button type="submit" class="primary">Looks right, check symptoms</button>
+    <button type="submit" formaction="{{ url_for('edit_input') }}" formnovalidate class="secondary-button">Edit what I wrote</button>
+  </div>
+</form>
+{% endblock %}

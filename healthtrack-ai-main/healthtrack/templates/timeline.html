@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} - Symptom diary - HealthTrack AI{% endblock %}
+{% block content %}
+<p class="breadcrumb"><a class="secondary" href="{{ url_for('diary') }}">&larr; All episodes</a></p>
+<section class="intro">
+  <h1>{{ name }}</h1>
+  <p>{{ timeline.entry_count }} saved check{{ "" if timeline.entry_count == 1 else "s" }} over {{ timeline.days|length }} day{{ "" if timeline.days|length == 1 else "s" }}. Days are shown in UTC.</p>
+</section>
+
+<div class="insights">
+  <section class="panel" aria-labelledby="matrix-heading">
+    <h2 id="matrix-heading">Symptoms by day</h2>
+    <div class="table-scroll" role="region" aria-label="Symptoms reported on each day" tabindex="0">
+      <table class="data-table diary-matrix">
+        <thead>
+          <tr><th scope="col">Symptom</th>{% for d in timeline.days %}<th scope="col">{{ d.date[5:] }}</th>{% endfor %}</tr>
+        </thead>
+        <tbody>
+          {% for symptom in timeline.symptoms %}
+            <tr>
+              <th scope="row">{{ symptom }}</th>
+              {% for present in timeline.matrix[symptom] %}
+                <td class="{{ 'on' if present else 'off' }}"><span aria-hidden="true">{{ "&#10003;"|safe if present else "&ndash;"|safe }}</span><span class="visually-hidden">{{ "reported" if present else "not reported" }}</span></td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="days-heading">
+    <h2 id="days-heading">Day by day</h2>
+    <ol class="timeline">
+      {% for d in timeline.days %}
+        <li>
+          <h3><time datetime="{{ d.date }}">{{ d.date }}</time></h3>
+          {% if d.new %}<p class="change">New: <strong>{{ d.new|join(", ") }}</strong></p>{% endif %}
+          {% if d.dropped %}<p class="change">Not reported today: {{ d.dropped|join(", ") }}</p>{% endif %}
+          <ul class="entries">
+            {% for e in d.entries %}
+              <li>
+                <span class="entry-time">{{ e.time }}</span>
+                {{ e.symptoms|join(", ") }}
+                {% if e.top_condition %}<span class="entry-top">Top match: {{ e.top_condition }} {{ "%.0f"|format(e.top_confidence * 100) }}%</span>{% endif %}
+                <a href="{{ url_for('saved_detail', result_id=e.id) }}">details<span class="visually-hidden"> for {{ d.date }} {{ e.time }}</span></a>
+              </li>
+            {% endfor %}
+          </ul>
+        </li>
+      {% endfor %}
+    </ol>
+    <p class="caveat">Match scores show similarity to demo data, not the chance you are ill. This diary is not medical advice.</p>
+  </section>
+</div>
+{% endblock %}

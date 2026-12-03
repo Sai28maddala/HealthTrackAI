@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}How the model works - HealthTrack AI{% endblock %}
+
+{% macro confusion_table(rows, labels, caption) %}
+  <div class="table-scroll" role="region" aria-label="{{ caption }}" tabindex="0">
+    <table class="confusion">
+      <caption>{{ caption }}. Rows are the true condition, columns the predicted one (numbered as in the rows). Darker cells hold a larger share of the row.</caption>
+      <thead>
+        <tr>
+          <th scope="col">True \ Predicted</th>
+          {% for label in labels %}<th scope="col"><abbr title="{{ label }}">{{ loop.index }}</abbr></th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <th scope="row">{{ loop.index }}. {{ row.label }}</th>
+            {% for cell in row.cells %}
+              <td class="cm-{{ cell.level }} {{ 'cm-correct' if cell.correct else 'cm-wrong' }}">{{ cell.count if cell.count else "" }}</td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
+
+
+{% macro reliability_table(rows, caption) %}
+  <div class="table-scroll" role="region" aria-label="{{ caption }}" tabindex="0">
+    <table class="data-table reliability">
+      <caption class="visually-hidden">{{ caption }}</caption>
+      <thead>
+        <tr><th scope="col">Confidence given</th><th scope="col">Predictions</th><th scope="col">Said</th><th scope="col">Right</th><th scope="col">Gap</th></tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <th scope="row">{{ r.label }}</th>
+            <td>{{ r.count }}</td>
+            <td><meter min="0" max="1" value="{{ '%.3f'|format(r.said) }}" aria-label="Average confidence given {{ '%.0f'|format(r.said * 100) }} percent">{{ "%.0f"|format(r.said * 100) }}%</meter> <span class="num">{{ "%.0f"|format(r.said * 100) }}%</span></td>
+            <td><meter class="meter-right" min="0" max="1" value="{{ '%.3f'|format(r.right) }}" aria-label="Actually correct {{ '%.0f'|format(r.right * 100) }} percent of the time">{{ "%.0f"|format(r.right * 100) }}%</meter> <span class="num">{{ "%.0f"|format(r.right * 100) }}%</span></td>
+            <td class="num">{{ "%+.0f"|format(r.gap * 100) }} pts</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
+
+{% block content %}
+<section class="intro">
+  <h1>How the model works</h1>
+  <p>What the symptom checker was trained on, how well it does on data it has not seen, and where it should not be trusted.</p>
+</section>
+
+{% if not insights %}
+  <div class="empty" role="status">
+    <p>No training report found. Run <code>python -m healthtrack.ml.training</code> to create one.</p>
+  </div>
+{% else %}
+<div class="insights">
+  <div class="stat-row">
+    <span class="stat-badge">Selected: <strong>{{ insights.selected }}</strong></span>
+    <span class="stat-badge"><strong>{{ insights.dataset.rows }}</strong> synthetic patients</span>
+    <span class="stat-badge"><strong>{{ insights.dataset.symptoms }}</strong> symptoms</span>
+    <span class="stat-badge"><strong>{{ insights.dataset.conditions }}</strong> conditions</span>
+  </div>
+
+  <section class="panel" aria-labelledby="compare-heading">
+    <h2 id="compare-heading">Candidate models</h2>
+    <p class="hint">Each model was trained on 80% of the data and tested on the other {{ "%.0f"|format(insights.dataset.test_size * 100) }}%.
+      <em>Partial reporting</em> hides each symptom with probability {{ insights.dataset.drop_probability }}, because people rarely list every symptom.
+      Chosen by {{ insights.criterion }}.</p>
+    <div class="table-scroll" role="region" aria-label="Candidate model comparison" tabindex="0">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Model</th>
+            <th scope="col">Scenario</th>
+            <th scope="col">Accuracy</th>
+            <th scope="col">Top-3 accuracy</th>
+            <th scope="col">Log loss <span class="sr-note">(lower is better)</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for name, scenarios in insights.candidates.items() %}
+            {% for scenario, s in scenarios.items() %}
+              <tr {% if name == insights.selected %}class="selected-row"{% endif %}>
+                {% if loop.first %}<th scope="rowgroup" rowspan="{{ scenarios|length }}">{{ name }}{% if name == insights.selected %} <span class="rank-badge">Selected</span>{% endif %}</th>{% endif %}
+                <td>{{ scenario.replace("_", " ") }}</td>
+                <td>{{ "%.1f"|format(s.accuracy * 100) }}%</td>
+                <td>{{ "%.1f"|format(s.top3_accuracy * 100) }}%</td>
+                <td>{{ "%.3f"|format(s.log_loss) }}</td>
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if insights.conditions %}
+  <section class="panel" aria-labelledby="per-condition-heading">
+    <h2 id="per-condition-heading">How well each condition is recognised</h2>
+    <p class="hint">Macro F1: {{ "%.2f"|format(insights.macro_f1.full_reporting) }} with full reporting,
+      {{ "%.2f"|format(insights.macro_f1.partial_reporting) }} with partial reporting. Weakest conditions first; rows marked <span class="weak-tag">weak</span> have a partial-reporting F1 below 0.70.</p>
+    <div class="table-scroll" role="region" aria-label="Per-condition metrics" tabindex="0">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Condition</th>
+            <th scope="col">Test cases</th>
+            <th scope="col">Precision</th>
+            <th scope="col">Recall</th>
+            <th scope="col">F1</th>
+            <th scope="col">F1, partial reporting</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in insights.conditions %}
+            <tr>
+              <th scope="row">{{ row.label }}{% if row.weak %} <span class="weak-tag">weak</span>{% endif %}</th>
+              <td>{{ row.support }}</td>
+              <td>{{ "%.2f"|format(row.precision) }}</td>
+              <td>{{ "%.2f"|format(row.recall) }}</td>
+              <td>{{ "%.2f"|format(row.f1) }}</td>
+              <td>{{ "%.2f"|format(row.f1_partial) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="confusion-heading">
+    <h2 id="confusion-heading">Which conditions get confused</h2>
+    {{ confusion_table(insights.matrices.partial_reporting, insights.labels, "Confusion matrix, partial reporting") }}
+    <details class="more">
+      <summary>Show the confusion matrix with full reporting</summary>
+      {{ confusion_table(insights.matrices.full_reporting, insights.labels, "Confusion matrix, full reporting") }}
+    </details>
+  </section>
+  {% else %}
+    <p class="notice">This report predates per-condition metrics. Run <code>python -m healthtrack.ml.training</code> to add them.</p>
+  {% endif %}
+
+
+  {% if insights.calibration %}
+  {% set cal = insights.calibration.report %}
+  {% set part = cal.scores.partial_reporting %}
+  <section class="panel" aria-labelledby="calibration-heading">
+    <h2 id="calibration-heading">Are the confidence scores reliable?</h2>
+    <p class="hint">A model is <em>calibrated</em> when "70% confident" is right about 70% of the time. Below, each row groups test predictions by the confidence the model gave and shows how often its top pick was actually correct (partial reporting, held-out data).</p>
+    <div class="stat-row">
+      <span class="stat-badge">Log loss <strong>{{ "%.3f"|format(part.uncalibrated.log_loss) }} &rarr; {{ "%.3f"|format(part.calibrated.log_loss) }}</strong></span>
+      <span class="stat-badge">Expected calibration error <strong>{{ "%.3f"|format(part.uncalibrated.ece) }} &rarr; {{ "%.3f"|format(part.calibrated.ece) }}</strong></span>
+      <span class="stat-badge">Temperature <strong>{{ "%.2f"|format(cal.fitted_temperature) }}</strong></span>
+      <span class="stat-badge">Using <strong>{{ cal.selected }}</strong> scores</span>
+    </div>
+    <p class="hint">Method: {{ cal.method }}, fitted on {{ cal.fitted_on }}. Kept because of {{ cal.selection_rule }}. A temperature below 1 means the raw model was slightly <em>under</em>-confident here: the synthetic data's symptoms are independent by construction, which is exactly what Naive Bayes assumes.</p>
+    {{ reliability_table(insights.calibration.selected_rows, "Reliability of the confidence scores the app shows") }}
+    <details class="more">
+      <summary>Show the same table before calibration</summary>
+      {{ reliability_table(insights.calibration.uncalibrated_rows, "Reliability before calibration") }}
+    </details>
+    <p class="notice caveat-note"><strong>Limit:</strong> {{ cal.caveat }} Real patients would not follow the generator's profiles, so these numbers say nothing about real-world reliability.</p>
+    {% if insights.calibration.unusual %}
+      {% set u = insights.calibration.unusual %}
+      <h3 class="subhead">Unusual symptom combinations</h3>
+      <p class="hint">With two or more symptoms, the app scores how well the best-fitting condition explains them. Combinations scoring below {{ "%.2f"|format(u.threshold) }} (the lowest {{ "%.0f"|format(u.quantile * 100) }}% of realistic inputs) get "this combination is unusual" instead of a ranking. It flags {{ "%.1f"|format(u.flagged_realistic_test_inputs * 100) }}% of realistic test inputs and {{ "%.0f"|format(u.flagged_random_combinations * 100) }}% of {{ u.random_combinations_tested }} random symptom sets, so it is a coarse guard, not a reliable detector.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="panel model-card" aria-labelledby="card-heading">
+    <h2 id="card-heading">Intended use and limitations</h2>
+    <dl>
+      <dt>Intended use</dt>
+      <dd>A demo that helps someone describe their symptoms before talking to a healthcare provider. It is not a diagnosis and not medical advice.</dd>
+      <dt>Training data</dt>
+      <dd>Synthetic patients sampled from hand-written symptom profiles. Scores reflect those profiles, not real-world prevalence.</dd>
+      <dt>Known limitations</dt>
+      <dd>Only {{ insights.dataset.conditions }} conditions exist, so anything else (including emergencies such as a heart attack) is matched to the closest one.
+        Naive Bayes assumes symptoms are independent, which makes it overconfident when several symptoms fit one profile.
+        Accuracy drops when symptoms are left out, as the partial-reporting rows show.</dd>
+      <dt>Safety net</dt>
+      <dd>Urgent symptom combinations are checked by fixed rules that run separately from the model and always show a warning.</dd>
+    </dl>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

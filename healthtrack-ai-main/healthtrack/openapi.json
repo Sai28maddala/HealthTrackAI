@@ -1,0 +1,175 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "HealthTrack AI JSON API",
+    "version": "1.0.0",
+    "description": "A fictional demo symptom checker trained on synthetic data. Not medical advice or a diagnosis. Scores are similarity to demo data, not the probability of illness. All care-level rules are illustrative, not clinical."
+  },
+  "servers": [{ "url": "http://127.0.0.1:5050", "description": "Local development server" }],
+  "paths": {
+    "/api/predict": {
+      "post": {
+        "summary": "Rank possible conditions for a set of symptoms",
+        "description": "Runs the same pipeline as the web form: validation, red-flag and detail rules, calibrated prediction, explanations, follow-up questions and a referral. Requires application/json (this replaces the browser CSRF token). Rate limited per client IP.",
+        "operationId": "predict",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PredictRequest" },
+              "examples": {
+                "list": { "summary": "Symptoms as a list", "value": { "symptoms": ["fever", "cough"] } },
+                "withDetails": {
+                  "summary": "With optional details",
+                  "value": { "symptoms": "fever, cough, body aches", "severity": "mild", "duration_value": 4, "duration_unit": "days" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A prediction was made.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PredictResponse" } } }
+          },
+          "400": {
+            "description": "Invalid JSON, a missing or wrongly typed field, or input that fails validation.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "413": {
+            "description": "The request body is larger than 16 KB.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "415": {
+            "description": "The body is not application/json.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "422": {
+            "description": "Valid input but no prediction could be made (nothing recognised, too uncertain, an unusual combination, or every suggestion hidden for the age group). The body still carries the recognised symptoms and any red-flag alerts.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NoPrediction" } } }
+          },
+          "429": {
+            "description": "Too many requests from this client IP.",
+            "headers": { "Retry-After": { "description": "Seconds until another request is allowed.", "schema": { "type": "integer", "minimum": 1 } } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "Liveness and model information",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "The service is running.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PredictRequest": {
+        "type": "object",
+        "required": ["symptoms"],
+        "properties": {
+          "symptoms": {
+            "description": "A comma-separated string, or a list of strings. Letters, spaces and hyphens only; at most 15 symptoms and 500 characters.",
+            "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+          },
+          "severity": { "type": "string", "enum": ["mild", "moderate", "severe"], "description": "Optional. Only an explicit mild can earn self-care wording." },
+          "duration_value": { "type": "integer", "minimum": 1, "maximum": 8760, "description": "Optional. With duration_unit (hours up to 8760, days up to 365)." },
+          "duration_unit": { "type": "string", "enum": ["hours", "days"] },
+          "onset": { "type": "string", "enum": ["sudden", "gradual"] },
+          "severity_score": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "age_band": { "type": "string", "enum": ["under 1", "1-17", "18-64", "65+"], "description": "Optional. Only ever raises caution or hides very unlikely conditions." }
+        },
+        "description": "Optional details can only raise the care level, never lower it."
+      },
+      "Prediction": {
+        "type": "object",
+        "required": ["condition", "confidence", "reasons"],
+        "properties": {
+          "condition": { "type": "string" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Calibrated similarity to demo data, not the probability of illness." },
+          "reasons": { "type": "array", "items": { "type": "string" }, "description": "Entered symptoms that most support this condition." }
+        }
+      },
+      "Symptoms": {
+        "type": "object",
+        "required": ["recognised", "unrecognised"],
+        "properties": {
+          "recognised": { "type": "array", "items": { "type": "string" } },
+          "unrecognised": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "Alert": {
+        "type": "object",
+        "required": ["id", "message"],
+        "properties": { "id": { "type": "string" }, "message": { "type": "string" } }
+      },
+      "Referral": {
+        "type": "object",
+        "required": ["condition", "specialist", "urgency", "advice"],
+        "properties": {
+          "condition": { "type": "string" },
+          "specialist": { "type": "string" },
+          "urgency": { "type": "string", "enum": ["watch", "routine", "soon", "emergency"] },
+          "severity": { "type": "string", "nullable": true, "enum": ["mild", "moderate", "severe"] },
+          "advice": { "type": "string" }
+        }
+      },
+      "PredictResponse": {
+        "type": "object",
+        "required": ["symptoms", "alerts", "disclaimer", "predictions", "follow_up_questions", "referral", "care_level"],
+        "properties": {
+          "symptoms": { "$ref": "#/components/schemas/Symptoms" },
+          "alerts": { "type": "array", "items": { "$ref": "#/components/schemas/Alert" } },
+          "urgent_advice": { "type": "string", "description": "Present when alerts is not empty." },
+          "predictions": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/Prediction" } },
+          "follow_up_questions": { "type": "array", "items": { "type": "string" }, "description": "Up to three symptoms that best separate the top conditions." },
+          "referral": { "$ref": "#/components/schemas/Referral" },
+          "raised_because": { "type": "array", "items": { "type": "string" }, "description": "Present when optional details raised the care level." },
+          "hidden_for_age": { "type": "array", "items": { "type": "string" }, "description": "Present when conditions were hidden for the age group." },
+          "care_level": { "type": "string", "enum": ["watch", "routine", "soon", "emergency"], "description": "watch = self-care, routine = see a doctor, soon = urgent, emergency = emergency." },
+          "disclaimer": { "type": "string" }
+        }
+      },
+      "NoPrediction": {
+        "type": "object",
+        "required": ["error", "message", "symptoms", "alerts", "disclaimer"],
+        "properties": {
+          "error": { "type": "string", "enum": ["no_prediction"] },
+          "message": { "type": "string" },
+          "symptoms": { "$ref": "#/components/schemas/Symptoms" },
+          "alerts": { "type": "array", "items": { "$ref": "#/components/schemas/Alert" } },
+          "urgent_advice": { "type": "string" },
+          "care_level": { "type": "string", "enum": ["watch", "routine", "soon", "emergency"] },
+          "raised_because": { "type": "array", "items": { "type": "string" } },
+          "disclaimer": { "type": "string" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error", "message"],
+        "properties": {
+          "error": { "type": "string", "enum": ["invalid_input", "unsupported_media_type", "too_large", "rate_limited"] },
+          "message": { "type": "string" }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status", "conditions", "symptoms", "model_version", "uptime_seconds"],
+        "properties": {
+          "status": { "type": "string", "enum": ["ok"] },
+          "conditions": { "type": "integer" },
+          "symptoms": { "type": "integer" },
+          "model_version": { "type": "string", "description": "Identifies the dataset, settings and library the model was trained with." },
+          "uptime_seconds": { "type": "number", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

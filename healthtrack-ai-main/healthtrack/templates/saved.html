@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Saved results - HealthTrack AI{% endblock %}
+{% block content %}
+<section class="intro"><h1>Saved results</h1></section>
+
+{% if total %}
+  <div class="saved-tools">
+    <form method="get" action="{{ url_for('saved') }}" class="filter-form" role="search">
+      <label for="saved-filter" class="visually-hidden">Filter saved results</label>
+      <input type="search" class="chip-filter" id="saved-filter" name="q" value="{{ query }}" maxlength="100"
+             placeholder="Filter by symptom or condition…" aria-controls="saved-list">
+      <button type="submit" class="secondary-button">Filter</button>
+      {% if query %}<a class="secondary" href="{{ url_for('saved') }}">Clear</a>{% endif %}
+    </form>
+    <div class="export-links">
+      <span class="saved-count" id="saved-count" aria-live="polite" data-total="{{ total }}">
+        {% if query %}{{ results|length }} of {{ total }} saved{% else %}{{ total }} saved{% endif %}
+      </span>
+      <a class="secondary-button" href="{{ url_for('export_csv') }}" download>Export CSV</a>
+      <a class="secondary-button" href="{{ url_for('export_json') }}" download>Export JSON</a>
+    </div>
+  </div>
+
+  {% if results %}
+  <ul class="saved-list" id="saved-list">
+    {% for r in results %}
+      <li class="saved-card">
+        <div class="saved-head">
+          <time datetime="{{ r.created_at }}">{{ r.created_at.replace("T", " ").replace("+00:00", " UTC") }}</time>
+          <form method="post" action="{{ url_for('delete_saved', result_id=r.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="link-danger" aria-label="Delete result from {{ r.created_at }}">Delete</button>
+          </form>
+        </div>
+        {% if r.episode %}<p class="episode-tag"><a href="{{ url_for('diary_timeline', name=r.episode) }}">Diary: {{ r.episode }}</a></p>{% endif %}
+        <p class="symptom-summary">{{ r.symptoms|join(", ") }}</p>
+        <ul class="mini-predictions">
+          {% for p in r.predictions[:3] %}
+            <li>{{ p.condition }} <span class="score">{{ "%.0f"|format(p.confidence * 100) }}%</span></li>
+          {% endfor %}
+        </ul>
+        <a class="card-link" href="{{ url_for('saved_detail', result_id=r.id) }}">View details<span class="visually-hidden"> for the result from {{ r.created_at }}</span></a>
+      </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="empty" id="saved-none" {% if results %}hidden{% endif %}>No saved results match that filter.</p>
+{% else %}
+  <div class="empty">
+    <p>Nothing saved yet. Check your symptoms and choose Save result to keep a copy here.</p>
+    <a class="primary-link" href="{{ url_for('index') }}">Check symptoms</a>
+  </div>
+{% endif %}
+{% endblock %}
