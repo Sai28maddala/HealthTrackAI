@@ -10,7 +10,7 @@ HealthTrack AI is a small web application that lets users enter symptoms and vie
 ## Quick start
 
 ```bash
-git clone https://github.com/MADDALAGAYATHRI/healthtrack-ai.git
+git clone https://github.com/Sai28maddala/HealthTrackAI
 cd healthtrack-ai
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
